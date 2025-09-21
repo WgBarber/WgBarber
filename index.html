@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FofoBarberShop - Agendamento</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Roboto:wght@400;500&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Roboto', sans-serif;
+    /* Caminho relativo para a imagem de fundo */
+    background: #000 url('imagens/fb19ed65-d0aa-4aec-aebb-8a0b00edb08e.png') no-repeat center center fixed;
+    background-size: 40%;
+    color: #fff;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  h1 {
+    text-align: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 3rem;
+    color: #ffd700;
+    text-shadow: 2px 2px 8px #000;
+    margin-bottom: 10px;
+  }
+
+  h2 {
+    text-align: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    color: #ffa500;
+    text-shadow: 1px 1px 6px #000;
+    margin-bottom: 20px;
+  }
+
+  .container { 
+    display: flex; 
+    flex-wrap: wrap; 
+    gap: 20px;
+    justify-content: center;
+  }
+
+  .panel {
+    flex: 1;
+    min-width: 320px;
+    max-width: 450px;
+    background: rgba(0,0,0,0.75);
+    padding: 25px;
+    border-radius: 15px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.8);
+    backdrop-filter: blur(5px);
+    transition: transform 0.3s, box-shadow 0.3s;
+  }
+
+  .panel:hover { 
+    transform: scale(1.03); 
+    box-shadow: 0 12px 30px rgba(255, 215, 0, 0.5);
+  }
+
+  label { display: block; margin-top: 10px; font-weight: bold; }
+  input, textarea, select, button {
+    width: 100%;
+    padding: 10px;
+    margin-top: 5px;
+    border-radius: 8px;
+    border: none;
+    background: #222;
+    color: #fff;
+    font-size: 1rem;
+  }
+
+  button {
+    background: linear-gradient(45deg, #ff8c00, #ffd700);
+    cursor: pointer;
+    transition: background 0.3s, transform 0.2s;
+    font-weight: bold;
+  }
+  button:hover { 
+    background: linear-gradient(45deg, #ffa500, #fff700); 
+    transform: scale(1.05);
+  }
+
+  ul { list-style: none; padding: 0; margin-top: 10px; }
+  li { 
+    padding: 12px; 
+    margin: 6px 0; 
+    background: rgba(50,50,50,0.6); 
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: background 0.3s;
+  }
+  li:hover { background: rgba(80,80,80,0.7); }
+
+  .delete-btn { 
+    background: #ff0019; 
+    color: white; 
+    border: none; 
+    padding: 6px 12px; 
+    border-radius: 6px; 
+    cursor: pointer; 
+    transition: background 0.3s;
+  }
+  .delete-btn:hover { background: #ff4c4c; }
+
+  .admin-panel { display: none; text-align: center; margin-bottom: 15px; }
+
+  footer { 
+    margin-top: 40px; 
+    text-align: center; 
+    font-size: 0.85rem; 
+    color: rgba(255,255,255,0.2); 
+    cursor: pointer; 
+    font-style: italic;
+  }
+  footer:hover { color: rgba(255,255,255,0.5); }
+</style>
+</head>
+<body>
+
+<h1>FofoBarberShop</h1>
+<h2>Agendamento de Cortes</h2>
+
+<div class="container">
+  <div class="panel">
+    <h2>Gerenciar Horários</h2>
+    <div class="admin-panel">
+      <label>Data:<input type="date" id="date"></label>
+      <label>Hora:<input type="time" id="time"></label>
+      <button onclick="addSlot()">Adicionar horário</button>
+      <button onclick="generateSlots()">Gerar blocos (manhã/tarde)</button>
+    </div>
+    <ul id="slots"></ul>
+  </div>
+
+  <div class="panel">
+    <h2>Reservar Horário</h2>
+    <label>Selecione o horário:<select id="slotSelect"></select></label>
+    <label>Nome:<input type="text" id="name"></label>
+    <label>Observações:<textarea id="notes"></textarea></label>
+    <button onclick="reserve()">Confirmar Reserva</button>
+  </div>
+</div>
+
+<footer onclick="toggleAdmin()">Clique aqui para acessar o painel do administrador</footer>
+
+<script>
+  const salonNumber = "5521998383301"; 
+  const adminPassword = "160799"; 
+  let isAdmin = false;
+
+  let slots = JSON.parse(localStorage.getItem("slots")||"[]");
+  let reservations = JSON.parse(localStorage.getItem("reservations")||"{}");
+
+  function save() {
+    localStorage.setItem("slots", JSON.stringify(slots));
+    localStorage.setItem("reservations", JSON.stringify(reservations));
+    render();
+  }
+
+  function addSlot() {
+    if (!isAdmin) return alert("Apenas o administrador pode adicionar horários.");
+    const date = document.getElementById("date").value;
+    const time = document.getElementById("time").value;
+    if (!date || !time) return alert("Preencha data e hora");
+    const slot = `${date} ${time}`;
+    if (!slots.includes(slot)) slots.push(slot);
+    slots.sort();
+    save();
+  }
+
+  function generateSlots() {
+    if (!isAdmin) return alert("Apenas o administrador pode gerar horários.");
+    const date = document.getElementById("date").value;
+    if (!date) return alert("Escolha uma data");
+    const hours = ["09:00","10:00","11:00","14:00","15:00","16:00"];
+    hours.forEach(h => {
+      const slot = `${date} ${h}`;
+      if (!slots.includes(slot)) slots.push(slot);
+    });
+    slots.sort();
+    save();
+  }
+
+  function reserve() {
+    const slot = document.getElementById("slotSelect").value;
+    const name = document.getElementById("name").value;
+    const notes = document.getElementById("notes").value;
+    if (!slot || !name) return alert("Preencha todos os campos obrigatórios");
+    reservations[slot] = { name, notes };
+    save();
+    document.getElementById("name").value = "";
+    document.getElementById("notes").value = "";
+    const msg = `Nova reserva:\nCliente: ${name}\nHorário: ${slot}\nObservações: ${notes}`;
+    window.open(`https://wa.me/${salonNumber}?text=${encodeURIComponent(msg)}`, "_blank");
+  }
+
+  function deleteSlot(slot) {
+    if (!isAdmin) return alert("Apenas o administrador pode excluir horários.");
+    if (confirm(`Deseja realmente excluir o horário ${slot}?`)) {
+      slots = slots.filter(x => x !== slot);
+      delete reservations[slot];
+      save();
+    }
+  }
+
+  function render() {
+    const slotsUl = document.getElementById("slots");
+    const slotSelect = document.getElementById("slotSelect");
+
+    document.querySelectorAll(".admin-panel").forEach(el => {
+      el.style.display = isAdmin ? "block" : "none";
+    });
+
+    slotsUl.innerHTML = "";
+    slotSelect.innerHTML = "";
+
+    slots.forEach(s => {
+      const li = document.createElement("li");
+      const r = reservations[s];
+      li.textContent = r ? `${s} - Reservado por ${r.name}` : s;
+      li.style.background = r ? 'rgba(150,0,0,0.6)' : 'rgba(0,150,0,0.6)';
+
+      if (isAdmin) {
+        const btn = document.createElement("button");
+        btn.textContent = "Excluir";
+        btn.className = "delete-btn";
+        btn.onclick = () => deleteSlot(s);
+        li.appendChild(btn);
+      }
+
+      slotsUl.appendChild(li);
+
+      if (!r) {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        slotSelect.appendChild(opt);
+      }
+    });
+  }
+
+  function toggleAdmin() {
+    const pass = prompt("Digite a senha do administrador:");
+    if (pass === adminPassword) {
+      isAdmin = true;
+      alert("Modo administrador ativado!");
+      render();
+    } else {
+      alert("Senha incorreta.");
+    }
+  }
+
+  render();
+</script>
+
+</body>
+</html>
